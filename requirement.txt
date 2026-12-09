@@ -1,0 +1,16 @@
+langchain
+langchain-community
+python-dotenv
+langchain-chroma
+pypdf
+langchain-text-splitters
+langchain-ollama 
+langchain-huggingface   # Hugging Face models
+langchain-huggingface_hub 
+
+langchain-google-genai  # Gemini
+#streamlit
+
+langchain-openai        # OpenAI
+#langchain-anthropic     # Claude
+      # local models via Ollama

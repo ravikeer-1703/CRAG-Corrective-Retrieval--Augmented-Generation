@@ -1,0 +1,28 @@
+from typing import TypedDict, List
+from langchain_core.documents import Document
+from pydantic import BaseModel
+
+
+
+class state(TypedDict):
+    question: str
+    docs: List[Document]
+    
+    strips: List[str]  # List of stripped strings from the documents
+    kept_strips: List[str]  # List of kept stripped strings after filtering
+    refined_context: str  #  refined stripped strings after further processing(join of kept_strips)
+
+    good_docs: List[Document]  # List of good documents after filtering
+    verdict: List[float]  # List of scores for the good documents
+    reason: str  # Reasoning for the selection of good documents
+
+    answer: str 
+
+# document refinement output model
+class KeepOrDrop(BaseModel):
+    keep: bool
+
+# fetching good documents output model
+class GoodDocsOutput(BaseModel):
+    scores: List[float]
+    reason: str

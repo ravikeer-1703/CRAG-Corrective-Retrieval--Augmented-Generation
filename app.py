@@ -1,0 +1,263 @@
+import os
+from pathlib import Path
+import hashlib
+
+from langchain_ollama import ChatOllama, OllamaEmbeddings
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_community.document_loaders import DirectoryLoader, PyMuPDFLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_chroma import Chroma
+from langchain_core.documents import Document
+import os
+from langgraph.graph import StateGraph, START, END
+import nltk
+from typing import List
+from nltk.tokenize import sent_tokenize
+from dotenv import load_dotenv
+
+from prompts import prompt, REFINE_PROMPT, GOOD_DOCS_PROMPT
+from models import state, KeepOrDrop, GoodDocsOutput
+
+from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
+from langchain_nvidia_ai_endpoints import ChatNVIDIA
+import os
+
+load_dotenv()  # Load environment variables from .env file
+# nltk.download('punkt')
+
+#===============================================================================================================
+
+docs_refine_model = ChatNVIDIA(
+  model="nvidia/nemotron-3-ultra-550b-a55b",
+  api_key= os.getenv("NVIDIA_API_KEY"), 
+  temperature=1,
+  top_p=0.95,
+  max_tokens=8192,
+  chat_template_kwargs={"enable_thinking":True},
+)
+
+embedding_model = NVIDIAEmbeddings(
+  model="nvidia/nemotron-3.5-embed-8b",
+  api_key=os.getenv("NVIDIA_API_KEY"),
+  truncate="END",
+  )
+
+# docs_refine_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0)    
+refiner_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0)
+chat_model =  ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0.1)
+# embedding_model = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001", output_dimensionality=1024)
+
+
+
+BOOKS_DIRECTORY = Path("./books_pdf")
+PERSIST_DIRECTORY = Path("./chroma_db")
+COLLECTION_NAME = "books"
+
+# Generate a consistent ID using the PDF path
+def generate_document_id(file_path): 
+    return hashlib.sha256(str(file_path.resolve()).encode("utf-8")).hexdigest()
+
+# Load PDFs individually to preserve document identity
+all_chunks = []
+splitter = RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=100)
+
+for pdf_path in BOOKS_DIRECTORY.glob("*.pdf"):
+    loader = PyMuPDFLoader(str(pdf_path))
+    docs = loader.load()
+    document_id = generate_document_id(pdf_path)
+
+    # Add document-level metadata
+    for doc in docs:
+        doc.metadata["source"] = pdf_path.name
+        doc.metadata["document_id"] = document_id
+
+    chunks = splitter.split_documents(docs)
+    all_chunks.extend(chunks)
+
+
+if os.path.exists(PERSIST_DIRECTORY) and os.listdir(PERSIST_DIRECTORY):
+    print("Loading existing vector database...")
+    vector_store = Chroma(
+        collection_name=COLLECTION_NAME,
+        embedding_function=embedding_model,
+        persist_directory=PERSIST_DIRECTORY
+    )
+else:
+    print("Creating new vector database...")
+    vector_store = Chroma.from_documents(
+        documents=all_chunks,
+        embedding=embedding_model,
+        persist_directory=PERSIST_DIRECTORY,
+        collection_name=COLLECTION_NAME
+    )
+
+
+#====================== Insert only documents not already present ==========================
+existing = vector_store.get(include=["metadatas"])
+existing_ids = {metadata.get("document_id") for metadata in existing["metadatas"]}
+
+# Filter out chunks that are not in the vector store
+new_chunks = [
+    chunk for chunk in all_chunks
+    if chunk.metadata["document_id"] not in existing_ids]
+
+# Add new chunks to the vector store
+if new_chunks:
+    vector_store.add_documents(new_chunks)
+    print(f"Added {len(new_chunks)} chunks.")
+else:
+    print("No new documents to add.")
+
+#============================ Create retriever ============================================
+retriever = vector_store.as_retriever(search_type="similarity", search_kwargs={"k": 4})
+
+#============================= retrieve good documents based on query ======================
+upper_threshold = 0.7
+lower_threshold = 0.3
+
+# Chain for evaluating documents based on relevance to the question
+docs_eval_chain = GOOD_DOCS_PROMPT | docs_refine_model.with_structured_output(GoodDocsOutput)  
+
+def filter_good_docs(state: state) -> state:
+    question = state['question']
+
+    good_docs: List[Document] = []
+    scores: List[float] = []
+    reasons: List[str] = []
+
+    for doc in state['docs']:
+        result = docs_eval_chain.invoke({"question": question, "chunk": doc.page_content})
+        scores.append(result.scores)  # Assuming the model returns a list of scores
+        reasons.append(result.reason) # Assuming the model returns a list of reasons
+
+        # for CORRECT case we will refine only the docs which have score > lower_threshold
+        if scores[0] > lower_threshold:
+            good_docs.append(doc)
+
+    #1. If any document has a score above the upper threshold, return CORRECT with the good documents.     
+    if any(s > upper_threshold for s in scores):
+        return {
+            'good_docs': good_docs,
+            'verdict': "CORRECT",
+            'reason': f"At least one document has a score above the upper threshold of {upper_threshold}."}
+    #2. If all documents have scores below the lower threshold, return INCORRECT.
+    if all(s < lower_threshold for s in scores):
+        return {
+            'good_docs': [],
+            'verdict': "INCORRECT",
+            'reason': f"All documents have scores below the lower threshold of {lower_threshold}."}
+    #3. If some documents have scores above the lower threshold but none exceed the upper threshold, return AMBIGUOUS.
+    
+    return {
+            'good_docs': good_docs,
+            'verdict': "AMBIGUOUS",
+            'reason': f"Some documents have scores above the lower threshold of {lower_threshold}, but none exceed the upper threshold of {upper_threshold}."}
+
+
+
+#======================= Refine ===============================================================
+# convert a chunk of text into list of sentences
+# def chunk_to_sentences(state:state):
+#     sentences = sent_tokenize(state["good_docs"])
+#     return sentences
+
+# Chain for filtering sentences based on relevance to the question
+filter_chain = REFINE_PROMPT | refiner_model.with_structured_output(KeepOrDrop)  
+
+def refined_context(state: state) -> state:
+    docs = state['good_docs']
+    question = state['question']
+    context = "\n\n".join([doc.page_content for doc in docs])
+    sentences = sent_tokenize(context)
+
+    kept: List[str] = []
+
+    for sentence in sentences:
+        result = filter_chain.invoke({"question": question, "sentences": sentence})
+        if result.keep:
+            kept.append(sentence) 
+    refined_context = "\n\n".join(kept)
+    return {
+        'strips': sentences,
+        'kept_strips': kept,
+        'refined_context': refined_context
+    }
+
+
+
+#======================== Generation code ========================================
+def retrieves_docs(state: state) -> state:
+    """
+    Retrieves relevant documents based on the given question.
+    Args:
+        question (str): The input question for which documents are sought.
+    Returns:
+        state: A TypedDict containing the retrieved documents.
+    """
+    # Retrieve relevant documents based on the query
+    docs = retriever.invoke(state['question'])
+    return {'docs': docs}
+
+
+def generate(state: state) -> state:
+    context = state['refined_context']
+    # Generate an answer using the generative model based on the query and retrieved documents
+    answer_chain = prompt | chat_model
+    answer = answer_chain.invoke({"question": state['question'], "context": context})
+    return {'answer': answer.content}
+
+
+def web_search_node(state:state) -> state:
+    return {"answer":f"web search : {state['reason']}"}
+
+def ambiguous_node(state:state) -> state:
+    return {"answer":f"ambiguous : {state['reason']}"}
+
+def route_after_eval(state:state) -> state:
+    if state['verdict'] == 'CORRECT':
+        return 'refined_context'
+    elif state['verdict'] == 'INCORRECT':
+        return 'web_search_node'
+    else:
+        return "ambiguous_node"
+
+
+#====================================== Graph ================================================
+# Define the state graph for the question-answering process
+graph = StateGraph(state)
+graph.add_node("retrieves_docs", retrieves_docs)
+graph.add_node("filter_good_docs", filter_good_docs)
+graph.add_node("refined_context", refined_context)
+graph.add_node("web_search_node", web_search_node)
+graph.add_node("ambiguous_node", ambiguous_node)
+graph.add_node("generate", generate)
+
+graph.add_edge(START, "retrieves_docs")
+graph.add_edge("retrieves_docs", "filter_good_docs")
+
+graph.add_conditional_edges("filter_good_docs", 
+                            route_after_eval, 
+                            {"refined_context":"refined_context", 
+                             "web_search_node":"web_search_node", 
+                             "ambiguous_node":"ambiguous_node"})
+
+graph.add_edge("refined_context", "generate")  
+graph.add_edge("generate", END)
+graph.add_edge("web_search_node", END)
+graph.add_edge("ambiguous_node", END)
+
+compiled_graph = graph.compile()
+
+
+query = "tell me about Deep learning and give me name of  deep learning models in details"
+res = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
+# print(res['question'])
+print(res['answer'])
+# print(res['kept_strips'])
+
+
+
+
+
+
