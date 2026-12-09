@@ -26,16 +26,15 @@ import os
 load_dotenv()  # Load environment variables from .env file
 # nltk.download('punkt')
 
-#===============================================================================================================
+#================================================================================================
 
-docs_refine_model = ChatNVIDIA(
-  model="nvidia/nemotron-3-ultra-550b-a55b",
-  api_key= os.getenv("NVIDIA_API_KEY"), 
-  temperature=1,
-  top_p=0.95,
-  max_tokens=8192,
-  chat_template_kwargs={"enable_thinking":True},
-)
+# docs_refine_model = ChatNVIDIA(
+#   model="nvidia/nemotron-3-ultra-550b-a55b",
+#   api_key= os.getenv("NVIDIA_API_KEY"), 
+#   temperature=1,
+#   top_p=0.95,
+#   chat_template_kwargs={"enable_thinking":True},
+# )
 
 embedding_model = NVIDIAEmbeddings(
   model="nvidia/nemotron-3.5-embed-8b",
@@ -43,7 +42,7 @@ embedding_model = NVIDIAEmbeddings(
   truncate="END",
   )
 
-# docs_refine_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0)    
+docs_refine_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0)    
 refiner_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0)
 chat_model =  ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0.1)
 # embedding_model = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001", output_dimensionality=1024)
@@ -60,7 +59,7 @@ def generate_document_id(file_path):
 
 # Load PDFs individually to preserve document identity
 all_chunks = []
-splitter = RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=100)
+splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
 
 for pdf_path in BOOKS_DIRECTORY.glob("*.pdf"):
     loader = PyMuPDFLoader(str(pdf_path))
@@ -110,10 +109,10 @@ else:
     print("No new documents to add.")
 
 #============================ Create retriever ============================================
-retriever = vector_store.as_retriever(search_type="similarity", search_kwargs={"k": 4})
+retriever = vector_store.as_retriever(search_type="similarity", search_kwargs={"k": 5})
 
 #============================= retrieve good documents based on query ======================
-upper_threshold = 0.7
+upper_threshold = 0.5
 lower_threshold = 0.3
 
 # Chain for evaluating documents based on relevance to the question
@@ -128,11 +127,11 @@ def filter_good_docs(state: state) -> state:
 
     for doc in state['docs']:
         result = docs_eval_chain.invoke({"question": question, "chunk": doc.page_content})
-        scores.append(result.scores)  # Assuming the model returns a list of scores
-        reasons.append(result.reason) # Assuming the model returns a list of reasons
+        scores.extend(result.scores)  # Assuming the model returns a list of scores
+        reasons.extend(result.reason) # Assuming the model returns a list of reasons
 
         # for CORRECT case we will refine only the docs which have score > lower_threshold
-        if scores[0] > lower_threshold:
+        if result.scores[0] > lower_threshold:
             good_docs.append(doc)
 
     #1. If any document has a score above the upper threshold, return CORRECT with the good documents.     
@@ -155,13 +154,7 @@ def filter_good_docs(state: state) -> state:
             'reason': f"Some documents have scores above the lower threshold of {lower_threshold}, but none exceed the upper threshold of {upper_threshold}."}
 
 
-
-#======================= Refine ===============================================================
-# convert a chunk of text into list of sentences
-# def chunk_to_sentences(state:state):
-#     sentences = sent_tokenize(state["good_docs"])
-#     return sentences
-
+#======================= Refine =================================================================
 # Chain for filtering sentences based on relevance to the question
 filter_chain = REFINE_PROMPT | refiner_model.with_structured_output(KeepOrDrop)  
 
@@ -250,11 +243,12 @@ graph.add_edge("ambiguous_node", END)
 compiled_graph = graph.compile()
 
 
-query = "tell me about Deep learning and give me name of  deep learning models in details"
+query = "Tell me about activation functions"
 res = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
 # print(res['question'])
-print(res['answer'])
-# print(res['kept_strips'])
+print(res['answer'][0]["text"])
+print(end = "\n")
+print(f"kept_docs: {res['kept_strips']}")
 
 
 

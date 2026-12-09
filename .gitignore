@@ -1,1 +1,41 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual Environment
+venv/
+.venv/
+llm_chatbot_venv/
+
+# Environment variables
 .env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Database
+*.db
+*.sqlite3
+
+# Logs
+*.log
+
+# Docker
+*.tar
+
+# Model files
+*.pkl
+*.joblib
+
+# OS
+Thumbs.db
+.DS_Store
+
+# ChromaDB
+chroma_db/
