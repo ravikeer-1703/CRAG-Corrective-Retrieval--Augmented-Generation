@@ -14,7 +14,7 @@ class state(TypedDict):
 
     good_docs: List[Document]  # List of good documents after filtering
     verdict: List[float]  # List of scores for the good documents
-    reason: str  # Reasoning for the selection of good documents
+    reasons: str  # Reasoning for the selection of good documents
 
     answer: str 
 
@@ -25,4 +25,4 @@ class KeepOrDrop(BaseModel):
 # fetching good documents output model
 class GoodDocsOutput(BaseModel):
     scores: List[float]
-    reason: str
+    reasons: str

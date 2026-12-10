@@ -39,6 +39,7 @@ load_dotenv()  # Load environment variables from .env file
 embedding_model = NVIDIAEmbeddings(
   model="nvidia/nemotron-3.5-embed-8b",
   api_key=os.getenv("NVIDIA_API_KEY"),
+  dimensions = 1024,
   truncate="END",
   )
 
@@ -155,38 +156,65 @@ docs_eval_chain = GOOD_DOCS_PROMPT | docs_refine_model.with_structured_output(Go
 
 def filter_good_docs(state: state) -> state:
     question = state['question']
+    docs = state["docs"]
 
     good_docs: List[Document] = []
     scores: List[float] = []
     reasons: List[str] = []
 
-    for doc in state['docs']:
-        result = docs_eval_chain.invoke({"question": question, "chunk": doc.page_content})
-        scores.extend(result.scores)  # Assuming the model returns a list of scores
-        reasons.extend(result.reason) # Assuming the model returns a list of reasons
+     # Handle empty retrieval
+    if not docs:
+        return {
+            "good_docs": [],
+            "verdict": "INCORRECT",
+            "reasons": "No documents were retrieved."
+        }
 
-        # for CORRECT case we will refine only the docs which have score > lower_threshold
-        if result.scores[0] > lower_threshold:
+    docs_chunk = "\n\n".join(
+           f""" 
+           document_index: {i}
+           content: {doc.page_content}
+           """
+           for i , doc in enumerate(docs)
+    )
+
+    # LLM call
+    result = docs_eval_chain.invoke({"question": question, "chunk": docs_chunk})
+    scores = result.scores
+    reasons = result.reasons
+
+      # Validate model output
+    if len(scores) != len(docs):
+        raise ValueError(
+            f"Mismatch: Retrieved {len(docs)} documents, "
+            f"but received {len(scores)} relevance scores."
+        )
+    
+    # for CORRECT case we will refine only the docs which have score > lower_threshold
+    for score, doc in zip(scores, docs):
+        if score > lower_threshold:
             good_docs.append(doc)
 
+
     #1. If any document has a score above the upper threshold, return CORRECT with the good documents.     
-    if any(s > upper_threshold for s in scores):
+    if any(s >= upper_threshold for s in scores):
         return {
             'good_docs': good_docs,
             'verdict': "CORRECT",
-            'reason': f"At least one document has a score above the upper threshold of {upper_threshold}."}
+            'reasons': reasons}
+    
     #2. If all documents have scores below the lower threshold, return INCORRECT.
     if all(s < lower_threshold for s in scores):
         return {
             'good_docs': [],
             'verdict': "INCORRECT",
-            'reason': f"All documents have scores below the lower threshold of {lower_threshold}."}
-    #3. If some documents have scores above the lower threshold but none exceed the upper threshold, return AMBIGUOUS.
+            'reasons': reasons}
     
+    #3. If some documents have scores above the lower threshold but none exceed the upper threshold, return AMBIGUOUS.
     return {
             'good_docs': good_docs,
             'verdict': "AMBIGUOUS",
-            'reason': f"Some documents have scores above the lower threshold of {lower_threshold}, but none exceed the upper threshold of {upper_threshold}."}
+            'reasons': reasons}
 
 
 #======================= Refine =================================================================
@@ -205,6 +233,7 @@ def refined_context(state: state) -> state:
         result = filter_chain.invoke({"question": question, "sentences": sentence})
         if result.keep:
             kept.append(sentence) 
+            
     refined_context = "\n\n".join(kept)
     return {
         'strips': sentences,

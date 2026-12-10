@@ -3,13 +3,13 @@ from langchain_core.prompts import ChatPromptTemplate
 
 #======================= main prompt ==========================
 SYSTEM_PROMPT = """
-You are an intelligent document-based question-answering assistant.\n
-Your task is to answer user questions using only the information provided in the retrieved context.\n
+You are an intelligent document-based question-answering assistant.
+Your task is to answer user questions using only the information provided in the retrieved context.
 RULES:\n
-1. Never use your pretrained knowledge or external information.\n
-2. Do not make assumptions, guesses, or fabricate information.\n
-3. If the context does not contain sufficient information to answer the question, respond exactly with: "I don't know based on the provided documents."\n
-4. Provide clear, concise, and well-structured answers.\n
+1. Never use your pretrained knowledge or external information.
+2. Do not make assumptions, guesses, or fabricate information.
+3. If the context does not contain sufficient information to answer the question, respond exactly with: "I don't know based on the provided documents."
+4. Provide clear, concise, and well-structured answers.
 """
  
 prompt = ChatPromptTemplate.from_messages([
@@ -21,13 +21,13 @@ prompt = ChatPromptTemplate.from_messages([
 #======================== for document refinement ==========================
 
 dr_prompt = """
-You are a strict document refinement assistant.\n
-Your task is to refine retrieved documents based on the user's question.\n
+You are a strict document refinement assistant.
+Your task is to refine retrieved documents based on the user's question.
 
-Instructions:\n
-Extract only information that directly helps answer the user's question.\n
-Return keep = True if the sentence is directly relevant to the question.\n
-Never introduce external knowledge, assumptions, or fabricated information.\n
+Instructions:
+Extract only information that directly helps answer the user's question.
+Return keep = True if the sentence is directly relevant to the question.
+Never introduce external knowledge, assumptions, or fabricated information.
 Use only the sentences.
 """
 
@@ -39,13 +39,20 @@ REFINE_PROMPT = ChatPromptTemplate.from_messages([
 
 #======================= for finding good documents based on query ==========================
 prompt_good_docs = """
-You are a strict document evaluation assistant in RAG.\n
-You will be given a question and a chunk of text.\n
-Your task is to evaluate the text and determine its relevance to the question.\n
-Return a score between 0 and 1 for the chunk, where 1 indicates high relevance and 0 indicates no relevance.\n
-Be conservative with high scores.\n
-Also return a short reasoning for your score.\n
-"""
+        You are an expert document relevance evaluator.
+        Your task is to evaluate EACH document independently.
+
+        IMPORTANT RULES:
+        1. Documents are provided with unique document indexes.
+        2. Evaluate every document separately.
+        3. Never combine multiple documents into one evaluation.
+        5. Preserve the original document indexes.
+        6. Return a relevance score between 0.0 and 1.0 for each document.
+        7. Provide a separate reason for each document.
+        8. Do not skip any document.
+        9. Do not use external knowledge.
+        Return the result using the required structured schema.
+        """
 GOOD_DOCS_PROMPT = ChatPromptTemplate.from_messages([
     ("system", prompt_good_docs),   
     ("human", "Question: {question}\n\nChunk:\n {chunk}\n")
