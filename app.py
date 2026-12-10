@@ -42,9 +42,9 @@ embedding_model = NVIDIAEmbeddings(
   truncate="END",
   )
 
-docs_refine_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0)    
-refiner_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0)
-chat_model =  ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", temperature=0.1)
+docs_refine_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")    
+refiner_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
+chat_model =  ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", streaming=True)
 # embedding_model = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001", output_dimensionality=1024)
 
 
@@ -53,13 +53,18 @@ BOOKS_DIRECTORY = Path("./books_pdf")
 PERSIST_DIRECTORY = Path("./chroma_db")
 COLLECTION_NAME = "books"
 
-# Generate a consistent ID using the PDF path
+# ============== Generate a unique ID using the PDF path =========================
 def generate_document_id(file_path): 
     return hashlib.sha256(str(file_path.resolve()).encode("utf-8")).hexdigest()
 
-# Load PDFs individually to preserve document identity
+# ============ Load PDFs individually to preserve document identity ===============
+splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000, 
+        chunk_overlap=200,
+        separators=["\n\n", "\n", ". ", " ", ""]
+        )
+
 all_chunks = []
-splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
 
 for pdf_path in BOOKS_DIRECTORY.glob("*.pdf"):
     loader = PyMuPDFLoader(str(pdf_path))
@@ -74,7 +79,7 @@ for pdf_path in BOOKS_DIRECTORY.glob("*.pdf"):
     chunks = splitter.split_documents(docs)
     all_chunks.extend(chunks)
 
-
+# ================== making Embeddings and storing in vector_store =============================
 if os.path.exists(PERSIST_DIRECTORY) and os.listdir(PERSIST_DIRECTORY):
     print("Loading existing vector database...")
     vector_store = Chroma(
@@ -93,8 +98,8 @@ else:
 
 
 #====================== Insert only documents not already present ==========================
-existing = vector_store.get(include=["metadatas"])
-existing_ids = {metadata.get("document_id") for metadata in existing["metadatas"]}
+existing_docs_metadata = vector_store.get(include=["metadatas"])
+existing_ids = {metadata.get("document_id") for metadata in existing_docs_metadata["metadatas"]}
 
 # Filter out chunks that are not in the vector store
 new_chunks = [
@@ -109,7 +114,37 @@ else:
     print("No new documents to add.")
 
 #============================ Create retriever ============================================
-retriever = vector_store.as_retriever(search_type="similarity", search_kwargs={"k": 5})
+# retriever = vector_store.as_retriever(search_type="BM25", search_kwargs={"k": 5})
+
+# mmr_retriever = vector_store.as_retriever(
+#     search_type="mmr",
+#     search_kwargs={
+#         "k": 4,   # Final documents returned
+#         "fetch_k": 10,  #Initial candidate documents
+#         "lambda_mult": 0.5   #Balance between relevance and diversity
+#     }
+# )
+
+
+from langchain_community.retrievers import BM25Retriever
+from langchain_classic.retrievers import EnsembleRetriever
+
+def create_hybrid_retriever(documents, vectorstore):
+    # 1. BM25 keyword retriever
+    bm25_retriever = BM25Retriever.from_documents(documents)
+    bm25_retriever.k = 3
+
+    # 2. ChromaDB semantic retriever
+    chroma_retriever = vectorstore.as_retriever(search_type="similarity", search_kwargs={"k": 3})
+
+    # 3. Combine both retrievers
+    hybrid_retriever = EnsembleRetriever(
+            retrievers=[bm25_retriever, chroma_retriever], 
+            weights=[0.4, 0.6]
+            )
+    return hybrid_retriever
+
+retriever = create_hybrid_retriever(all_chunks, vector_store)
 
 #============================= retrieve good documents based on query ======================
 upper_threshold = 0.5
@@ -189,7 +224,7 @@ def retrieves_docs(state: state) -> state:
         state: A TypedDict containing the retrieved documents.
     """
     # Retrieve relevant documents based on the query
-    docs = retriever.invoke(state['question'])
+    docs = retriever.invoke(state['question'])[:4]
     return {'docs': docs}
 
 
