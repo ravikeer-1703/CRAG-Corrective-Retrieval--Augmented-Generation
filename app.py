@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 import hashlib
+import json
 
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
@@ -9,9 +10,9 @@ from langchain_community.document_loaders import DirectoryLoader, PyMuPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
+from langchain_tavily import TavilySearch
 import os
 from langgraph.graph import StateGraph, START, END
-import nltk
 from typing import List
 from nltk.tokenize import sent_tokenize
 from dotenv import load_dotenv
@@ -47,7 +48,6 @@ docs_refine_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
 refiner_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")
 chat_model =  ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", streaming=True)
 # embedding_model = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001", output_dimensionality=1024)
-
 
 
 BOOKS_DIRECTORY = Path("./books_pdf")
@@ -115,7 +115,7 @@ else:
     print("No new documents to add.")
 
 #============================ Create retriever ============================================
-# retriever = vector_store.as_retriever(search_type="BM25", search_kwargs={"k": 5})
+retriever = vector_store.as_retriever(search_type="similarity", search_kwargs={"k": 5})
 
 # mmr_retriever = vector_store.as_retriever(
 #     search_type="mmr",
@@ -127,25 +127,25 @@ else:
 # )
 
 
-from langchain_community.retrievers import BM25Retriever
-from langchain_classic.retrievers import EnsembleRetriever
+# from langchain_community.retrievers import BM25Retriever
+# from langchain_classic.retrievers import EnsembleRetriever
 
-def create_hybrid_retriever(documents, vectorstore):
-    # 1. BM25 keyword retriever
-    bm25_retriever = BM25Retriever.from_documents(documents)
-    bm25_retriever.k = 3
+# def create_hybrid_retriever(documents, vectorstore):
+#     # 1. BM25 keyword retriever
+#     bm25_retriever = BM25Retriever.from_documents(documents)
+#     bm25_retriever.k = 3
 
-    # 2. ChromaDB semantic retriever
-    chroma_retriever = vectorstore.as_retriever(search_type="similarity", search_kwargs={"k": 3})
+#     # 2. ChromaDB semantic retriever
+#     chroma_retriever = vectorstore.as_retriever(search_type="similarity", search_kwargs={"k": 3})
 
-    # 3. Combine both retrievers
-    hybrid_retriever = EnsembleRetriever(
-            retrievers=[bm25_retriever, chroma_retriever], 
-            weights=[0.4, 0.6]
-            )
-    return hybrid_retriever
+#     # 3. Combine both retrievers
+#     hybrid_retriever = EnsembleRetriever(
+#             retrievers=[bm25_retriever, chroma_retriever], 
+#             weights=[0.4, 0.6]
+#             )
+#     return hybrid_retriever
 
-retriever = create_hybrid_retriever(all_chunks, vector_store)
+# retriever = create_hybrid_retriever(all_chunks, vector_store)
 
 #============================= retrieve good documents based on query ======================
 upper_threshold = 0.5
@@ -222,13 +222,16 @@ def filter_good_docs(state: state) -> state:
 filter_chain = REFINE_PROMPT | refiner_model.with_structured_output(KeepOrDrop)  
 
 def refined_context(state: state) -> state:
-    docs = state['good_docs']
     question = state['question']
-    context = "\n\n".join([doc.page_content for doc in docs])
+
+    if state["verdict"] == "CORRECT":
+        context = "\n\n".join([doc.page_content for doc in state['good_docs']])
+    else:
+        context = "\n\n".join([doc.page_content for doc in state['web_docs']])
+
     sentences = sent_tokenize(context)
 
     kept: List[str] = []
-
     for sentence in sentences:
         result = filter_chain.invoke({"question": question, "sentences": sentence})
         if result.keep:
@@ -240,7 +243,6 @@ def refined_context(state: state) -> state:
         'kept_strips': kept,
         'refined_context': refined_context
     }
-
 
 
 #======================== Generation code ========================================
@@ -264,9 +266,42 @@ def generate(state: state) -> state:
     answer = answer_chain.invoke({"question": state['question'], "context": context})
     return {'answer': answer.content}
 
+# =================================== Tavily for google search ============================================== 
+tavily_tool = TavilySearch(
+    max_results=5,
+    topic="general",
+    search_depth="basic"
+)
 
 def web_search_node(state:state) -> state:
-    return {"answer":f"web search : {state['reason']}"}
+    query = state["question"]
+    tavily_result = tavily_tool.invoke({"query":query })
+
+    # Handle string response
+    if isinstance(tavily_result, str):
+        tavily_result = json.loads(tavily_result)
+
+    # Extract search results
+    if isinstance(tavily_result, dict):
+        results = tavily_result.get("results", [])
+    elif isinstance(tavily_result, list):
+        results = tavily_result
+    else:
+        raise TypeError(f"Unexpected Tavily response type: {type(tavily_result)}")
+
+    web_search_docs = []
+    for result in results:
+        title = result.get("title", "")
+        url = result.get("url", "")
+        content = result.get("content", "") or result.get("snippet", "") 
+
+        text = f"TITLE: {title}\nURL: {url}\nCONTENT:\n{content}"
+        web_search_docs.append(Document(page_content=text, metadata = {"url":url, "title":title}))
+
+    return {"web_docs": web_search_docs}
+
+
+# =======================================================================
 
 def ambiguous_node(state:state) -> state:
     return {"answer":f"ambiguous : {state['reason']}"}
@@ -299,20 +334,20 @@ graph.add_conditional_edges("filter_good_docs",
                              "web_search_node":"web_search_node", 
                              "ambiguous_node":"ambiguous_node"})
 
+graph.add_edge("web_search_node", "refined_context") 
 graph.add_edge("refined_context", "generate")  
+
 graph.add_edge("generate", END)
-graph.add_edge("web_search_node", END)
 graph.add_edge("ambiguous_node", END)
 
 compiled_graph = graph.compile()
 
 
-query = "Tell me about activation functions"
+query = "what is the today news about AI ?"
 res = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
-# print(res['question'])
+
 print(res['answer'][0]["text"])
-print(end = "\n")
-print(f"kept_docs: {res['kept_strips']}")
+
 
 
 
