@@ -1,70 +1,335 @@
-# Corrective RAG Chatbot
+# 🚀 CRAG Chatbot | Corrective Retrieval-Augmented Generation
 
-A Python proof-of-concept that answers questions using PDF documents and applies a corrective retrieval flow. It checks retrieved passages for relevance, uses document context when it is strong enough, and searches the web when the retrieved documents are judged irrelevant.
+An intelligent document-based question-answering system built using **Python, LangChain, LangGraph, and ChromaDB**. This project implements the Corrective Retrieval-Augmented Generation (CRAG) architecture to improve the relevance and reliability of responses by evaluating retrieved documents before generating answers.
 
-## How it works
+Unlike traditional RAG systems, this application uses a corrective retrieval workflow that evaluates retrieved chunks, rewrites queries when necessary, and performs another retrieval cycle to improve the quality of the final response.
 
-1. Loads PDF files from `books_pdf/`, extracts their text, and splits it into overlapping chunks.
-2. Creates or opens a persistent Chroma vector database in `chroma_db/` and embeds document chunks with NVIDIA's embedding API.
-3. Retrieves passages relevant to the question and asks a Gemini model to score their relevance.
-4. If the documents are relevant, filters the context down to useful sentences. If they are judged irrelevant, searches the web with Tavily and refines the search results.
-5. Generates an answer with Gemini using the refined context.
+---
 
-Scores at or above `0.5` are treated as relevant; scores below `0.3` are treated as irrelevant. Intermediate scores take the ambiguous path and do not trigger web search.
+## 📌 Project Overview
 
-## Requirements
+The CRAG Chatbot allows users to interact with PDF documents and obtain context-aware answers using Large Language Models (LLMs).
 
-- Python and `pip`
-- API credentials for NVIDIA, Google Gemini, and Tavily
-- Internet access for the hosted model and search APIs
+The system follows a structured retrieval pipeline:
 
-Dependencies are listed in [`requirement.txt`](requirement.txt).
+1. Extract text from PDF documents.
+2. Split documents into smaller chunks.
+3. Generate embeddings and store them in ChromaDB.
+4. Retrieve relevant document chunks based on the user's query.
+5. Evaluate the relevance of retrieved documents using an LLM.
+6. Generate an answer if relevant context is available.
+7. Rewrite the query and retrieve documents again if the initial retrieval is insufficient.
+8. Generate a final response grounded in the retrieved document context.
 
-## Setup
+**Key objective:** Minimize irrelevant retrieval and reduce hallucinations by ensuring that generated answers are supported by the provided documents.
 
-From the project directory, create and activate a virtual environment, then install the dependencies:
+---
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirement.txt
+## ✨ Key Features
+
+- **PDF Document Processing:** Extract text from PDF files using PyMuPDF.
+- **Intelligent Text Chunking:** Split documents into manageable chunks using RecursiveCharacterTextSplitter.
+- **Semantic Search:** Retrieve relevant document chunks using vector embeddings.
+- **Vector Database:** Store and retrieve document embeddings using ChromaDB.
+- **Document Relevance Grading:** Evaluate retrieved documents before answer generation.
+- **Query Rewriting:** Improve search queries when retrieved documents are irrelevant.
+- **Corrective Retrieval:** Perform additional retrieval when the initial results are insufficient.
+- **LangGraph Workflow:** Manage the complete retrieval and generation pipeline through graph-based execution.
+- **Context-Grounded Responses:** Generate answers using retrieved document context.
+- **Fallback Handling:** Return a predefined response when the answer cannot be found in the provided documents.
+- **Source Metadata:** Preserve document source and page information for traceability.
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart TD
+    A([User Question]) --> B[Document Retriever]
+    B --> C[Retrieve Relevant Chunks]
+    C --> D[Document Relevance Grading]
+    D --> E{Relevant Documents?}
+    E -->|Yes| F[Generate Answer]
+    E -->|No| G[Rewrite Query]
+    G --> H[Retrieve Documents Again]
+    H --> D
+    F --> I[Context-Grounded Response]
+    I --> J([Final Answer])
 ```
 
-Create a `.env` file in the project root and add your API keys:
+### Workflow Explanation
 
-```dotenv
-NVIDIA_API_KEY=your_nvidia_api_key
+| Component | Responsibility |
+|---|---|
+| Document Loader | Extracts content from PDF files |
+| Text Splitter | Divides documents into smaller chunks |
+| Embedding Model | Converts text into vector representations |
+| ChromaDB | Stores and retrieves document embeddings |
+| Retriever | Finds semantically relevant document chunks |
+| Relevance Grader | Evaluates retrieved document relevance |
+| Query Rewriter | Improves queries when retrieval is insufficient |
+| Generator | Generates answers using relevant context |
+| LangGraph | Controls workflow execution and conditional routing |
+
+---
+
+## 🛠️ Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Core programming language |
+| LangChain | LLM integration and document processing |
+| LangGraph | Workflow orchestration |
+| ChromaDB | Vector database |
+| PyMuPDF | PDF text extraction |
+| RecursiveCharacterTextSplitter | Document chunking |
+| Google Gemini / Ollama | Language model integration |
+| Embedding Models | Semantic vector representation |
+| Pydantic | Structured data validation |
+
+---
+
+## 📂 Project Structure
+
+```text
+CRAG-Chatbot/
+│
+├── app.py                  # Main application and workflow execution
+│
+├── books_pdf/              # PDF documents
+│
+├── chroma_db/              # Persistent ChromaDB storage
+│
+├── llm_chatbot_venv/       # Python virtual environment
+│
+├── requirements.txt        # Project dependencies
+│
+├── .env                    # API keys and configuration
+│
+├── .gitignore              # Git ignored files
+│
+└── README.md               # Project documentation
+```
+
+*The structure above represents the main project components; adjust filenames if your implementation separates the graph, prompts, models, or state into additional modules.*
+
+---
+
+## ⚙️ Installation and Setup
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/YOUR_USERNAME/CRAG-Chatbot.git
+```
+
+```bash
+cd CRAG-Chatbot
+```
+
+### 2. Create a Virtual Environment
+
+```bash
+python -m venv llm_chatbot_venv
+```
+
+Activate the environment on Windows:
+
+```powershell
+.\llm_chatbot_venv\Scripts\Activate.ps1
+```
+
+### 3. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+
+Create a `.env` file in the project root.
+
+For Google Gemini integration:
+
+```env
 GOOGLE_API_KEY=your_google_api_key
-TAVILY_API_KEY=your_tavily_api_key
 ```
 
-Keep `.env` private; it is excluded from Git.
+Keep your API keys private. Never commit your `.env` file to GitHub.
 
-## Add PDF documents
+### 5. Add PDF Documents
 
-Place PDF files in `books_pdf/`. On startup, the script reads PDFs in that directory and adds documents it has not already indexed to the persistent Chroma database.
+Place your PDF documents inside:
 
-The document identity is based on the PDF's path. Replacing a PDF without changing its path does not automatically refresh its existing vectors; take care when rebuilding or changing the database.
+```text
+books_pdf/
+```
 
-## Run
+### 6. Run the Application
 
-```powershell
+```bash
 python app.py
 ```
 
-The current script runs a single example question (`what is the today news about AI ?`) and prints the generated answer. To ask a different question, edit the `query` value near the bottom of `app.py`. The project does not currently expose a chat UI or command-line prompt.
+---
 
-## Project files
+## 🔍 Document Processing Configuration
 
-- `app.py` — PDF ingestion, retrieval, relevance evaluation, web fallback, and LangGraph workflow.
-- `models.py` — State and structured model-output definitions.
-- `prompts.py` — Prompts for answering, document refinement, and relevance scoring.
-- `books_pdf/` — Input PDF documents.
-- `chroma_db/` — Persistent local vector database created by the application.
-- `requirement.txt` — Pinned Python dependencies.
+The project uses configurable document chunking and retrieval parameters.
 
-## Notes
+| Parameter | Configuration |
+|---|---|
+| Chunk Size | 1000 |
+| Chunk Overlap | 200 |
+| Retrieval Strategy | Similarity Search |
+| Top-K Documents | 4 |
+| Vector Database | ChromaDB |
+| Collection Name | books |
+| Persistence Directory | ./chroma_db |
 
-- Model names and API usage are configured in `app.py`; a valid key alone may not guarantee access to a particular model.
-- The first run may take longer because it needs to extract, embed, and index the PDFs.
-- Keep backups of `chroma_db/` if you need to preserve the indexed data.
+These settings can be adjusted according to document size and retrieval requirements.
+
+---
+
+## 🧠 Corrective Retrieval vs Traditional RAG
+
+| Feature | Traditional RAG | CRAG |
+|---|---|---|
+| Document Retrieval | Yes | Yes |
+| Document Relevance Evaluation | Not necessarily | Yes |
+| Query Rewriting | Not necessarily | Yes |
+| Corrective Retrieval | No | Yes |
+| Conditional Workflow | Usually simpler | Yes |
+| Context-Based Generation | Yes | Yes |
+| Handling Irrelevant Retrieval | Limited | Improved through correction |
+
+The main advantage of CRAG is its ability to identify potentially irrelevant retrieval results and attempt corrective retrieval before generating an answer.
+
+---
+
+## 🌐 Tavily Web Search Integration
+
+The project integrates **Tavily Search** to extend the chatbot's information retrieval capabilities beyond locally uploaded PDF documents.
+
+Tavily provides web search functionality that allows the system to retrieve relevant external information based on user queries.
+
+### How It Works
+
+1. The user submits a question.
+2. The system attempts to retrieve relevant information from the uploaded PDF documents.
+3. An LLM evaluates the relevance of retrieved documents.
+4. If sufficient document context is unavailable, the query can be rewritten.
+5. Tavily Search retrieves relevant information from external web sources.
+6. The retrieved information is passed to the LLM for answer generation.
+
+### Benefits
+
+- Access to external web information.
+- Improved information coverage when local documents are insufficient.
+- Reduced dependency on locally uploaded documents.
+- Additional retrieval capabilities through search integration.
+- More flexible question-answering workflows.
+
+### Technologies Used
+
+- Tavily Search API
+- LangChain Tavily
+- LangGraph
+- Large Language Models (LLMs)
+
+---
+
+## 🎯 Example Interaction
+
+**User Question:**
+
+```text
+What is the main objective of deep learning?
+```
+
+**CRAG Processing:**
+
+```text
+User Question
+     ↓
+Document Retrieval
+     ↓
+Relevance Grading
+     ↓
+Conditional Routing
+     ↓
+Query Rewriting (if required)
+     ↓
+Corrective Retrieval
+     ↓
+Answer Generation
+```
+
+![alt text](image.png)
+
+**Expected Response:**
+
+The chatbot generates an answer based on the available document context.
+
+If the provided documents do not contain sufficient information, the system returns:
+
+```text
+I don't know based on the provided documents.
+```
+
+---
+
+## 🔒 Important Considerations
+
+- Answers are generated using retrieved document context.
+- The system should not invent information that is absent from the documents.
+- Document source and page metadata should be preserved throughout the retrieval workflow.
+- Changing the embedding model or embedding dimensions requires rebuilding the existing ChromaDB collection.
+- API keys should be stored securely in environment variables.
+- Query rewriting and repeated retrieval can increase execution time and LLM API usage.
+
+---
+
+## 🚀 Future Improvements
+
+- [ ] Batch document relevance grading to reduce LLM requests.
+- [ ] Add a Streamlit-based interactive chatbot interface.
+- [ ] Support multiple document formats such as DOCX and TXT.
+- [ ] Implement document-level and chunk-level deduplication.
+- [ ] Add document upload and deletion functionality.
+- [ ] Implement hybrid search using semantic and keyword retrieval.
+- [ ] Add response streaming.
+- [ ] Improve retrieval performance through reranking.
+- [ ] Add source citations with page numbers in chatbot responses.
+- [ ] Deploy the application using Docker and a cloud platform.
+
+---
+
+## 💡 Learning Outcomes
+
+Through this project, I explored and implemented:
+
+- Retrieval-Augmented Generation (RAG).
+- Corrective Retrieval-Augmented Generation (CRAG).
+- LangChain and LangGraph integration.
+- Vector databases and semantic search.
+- Embedding models and similarity search.
+- Conditional graph execution and state management.
+- Document relevance evaluation.
+- Query transformation and retrieval optimization.
+- Grounded LLM response generation.
+
+---
+
+## 👨‍💻 Author
+
+**Ravi Kumar**
+
+Aspiring AI / Machine Learning Engineer | Generative AI Enthusiast
+
+- GitHub: https://github.com/YOUR_USERNAME
+- LinkedIn: https://www.linkedin.com/in/YOUR_PROFILE/
+
+---
+
+⭐ If you find this project interesting, consider giving the repository a star!
