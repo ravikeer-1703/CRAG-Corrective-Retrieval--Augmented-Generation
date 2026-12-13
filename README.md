@@ -43,19 +43,7 @@ The system follows a structured retrieval pipeline:
 
 ## 🏗️ System Architecture
 
-```mermaid
-flowchart TD
-    A([User Question]) --> B[Document Retriever]
-    B --> C[Retrieve Relevant Chunks]
-    C --> D[Document Relevance Grading]
-    D --> E{Relevant Documents?}
-    E -->|Yes| F[Generate Answer]
-    E -->|No| G[Rewrite Query]
-    G --> H[Retrieve Documents Again]
-    H --> D
-    F --> I[Context-Grounded Response]
-    I --> J([Final Answer])
-```
+<img width="670" height="2350" alt="image" src="https://github.com/user-attachments/assets/4a5f97a7-b550-457d-bb5f-887fb9d49293" />
 
 ### Workflow Explanation
 
@@ -264,8 +252,6 @@ Corrective Retrieval
      ↓
 Answer Generation
 ```
-
-<img width="670" height="2350" alt="image" src="https://github.com/user-attachments/assets/4a5f97a7-b550-457d-bb5f-887fb9d49293" />
 
 
 **Expected Response:**
