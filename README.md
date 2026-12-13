@@ -265,7 +265,8 @@ Corrective Retrieval
 Answer Generation
 ```
 
-![alt text](image-1.png)
+<img width="670" height="2350" alt="image" src="https://github.com/user-attachments/assets/4a5f97a7-b550-457d-bb5f-887fb9d49293" />
+
 
 **Expected Response:**
 
@@ -326,9 +327,6 @@ Through this project, I explored and implemented:
 **Ravi Kumar**
 
 Aspiring AI / Machine Learning Engineer | Generative AI Enthusiast
-
-- GitHub: https://github.com/YOUR_USERNAME
-- LinkedIn: https://www.linkedin.com/in/YOUR_PROFILE/
 
 ---
 
