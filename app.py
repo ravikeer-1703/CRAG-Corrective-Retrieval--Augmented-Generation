@@ -115,7 +115,7 @@ else:
     print("No new documents to add.")
 
 #============================ Create retriever ============================================
-retriever = vector_store.as_retriever(search_type="similarity", search_kwargs={"k": 5})
+# retriever = vector_store.as_retriever(search_type="similarity", search_kwargs={"k": 5})
 
 # mmr_retriever = vector_store.as_retriever(
 #     search_type="mmr",
@@ -127,25 +127,25 @@ retriever = vector_store.as_retriever(search_type="similarity", search_kwargs={"
 # )
 
 
-# from langchain_community.retrievers import BM25Retriever
-# from langchain_classic.retrievers import EnsembleRetriever
+from langchain_community.retrievers import BM25Retriever
+from langchain_classic.retrievers import EnsembleRetriever
 
-# def create_hybrid_retriever(documents, vectorstore):
-#     # 1. BM25 keyword retriever
-#     bm25_retriever = BM25Retriever.from_documents(documents)
-#     bm25_retriever.k = 3
+def create_hybrid_retriever(documents, vectorstore):
+    # 1. BM25 keyword retriever
+    bm25_retriever = BM25Retriever.from_documents(documents)
+    bm25_retriever.k = 3
 
-#     # 2. ChromaDB semantic retriever
-#     chroma_retriever = vectorstore.as_retriever(search_type="similarity", search_kwargs={"k": 3})
+    # 2. ChromaDB semantic retriever
+    chroma_retriever = vectorstore.as_retriever(search_type="similarity", search_kwargs={"k": 3})
 
-#     # 3. Combine both retrievers
-#     hybrid_retriever = EnsembleRetriever(
-#             retrievers=[bm25_retriever, chroma_retriever], 
-#             weights=[0.4, 0.6]
-#             )
-#     return hybrid_retriever
+    # 3. Combine both retrievers
+    hybrid_retriever = EnsembleRetriever(
+            retrievers=[bm25_retriever, chroma_retriever], 
+            weights=[0.4, 0.6]
+            )
+    return hybrid_retriever
 
-# retriever = create_hybrid_retriever(all_chunks, vector_store)
+retriever = create_hybrid_retriever(all_chunks, vector_store)
 
 #============================= retrieve good documents based on query ======================
 upper_threshold = 0.5
@@ -226,18 +226,31 @@ def refined_context(state: state) -> state:
 
     if state["verdict"] == "CORRECT":
         context = "\n\n".join([doc.page_content for doc in state['good_docs']])
-    else:
+    elif state["verdict"] == "INCORRECT":
         context = "\n\n".join([doc.page_content for doc in state['web_docs']])
+    else:
+        context = "\n\n".join([doc.page_content for doc in state['good_web_docs']])
 
     sentences = sent_tokenize(context)
 
+    batch_size = 5
+    sentence_batches = [sentences[i:i + batch_size] for i in range(0, len(sentences), batch_size)]
+
     kept: List[str] = []
-    for sentence in sentences:
-        result = filter_chain.invoke({"question": question, "sentences": sentence})
+    for batches in sentence_batches:
+        result = filter_chain.invoke({"question": question, "sentences": "\n".join(batches)})
         if result.keep:
-            kept.append(sentence) 
+            kept.extend(batches) 
             
     refined_context = "\n\n".join(kept)
+
+    if not refined_context.strip():
+        return {
+            "strips": [],
+            "kept_strips": [],
+            "refined_context": ""
+    }
+
     return {
         'strips': sentences,
         'kept_strips': kept,
@@ -255,7 +268,7 @@ def retrieves_docs(state: state) -> state:
         state: A TypedDict containing the retrieved documents.
     """
     # Retrieve relevant documents based on the query
-    docs = retriever.invoke(state['question'])[:4]
+    docs = retriever.invoke(state['question'])
     return {'docs': docs}
 
 
@@ -301,11 +314,17 @@ def web_search_node(state:state) -> state:
     return {"web_docs": web_search_docs}
 
 
-# =======================================================================
+# ==================== for if verdict is ambiguous ===================================================
 
-def ambiguous_node(state:state) -> state:
-    return {"answer":f"ambiguous : {state['reason']}"}
+def ambiguous_node(state: state) -> dict:
+    web_docs = state.get("web_docs", [])
+    good_docs = state.get("good_docs", [])
 
+    combined_docs = web_docs + good_docs
+
+    return {"good_web_docs": combined_docs}
+
+# ======================= Routing function ===================================
 def route_after_eval(state:state) -> state:
     if state['verdict'] == 'CORRECT':
         return 'refined_context'
@@ -315,7 +334,7 @@ def route_after_eval(state:state) -> state:
         return "ambiguous_node"
 
 
-#====================================== Graph ================================================
+#====================================== Building Graph ================================================
 # Define the state graph for the question-answering process
 graph = StateGraph(state)
 graph.add_node("retrieves_docs", retrieves_docs)
@@ -335,17 +354,15 @@ graph.add_conditional_edges("filter_good_docs",
                              "ambiguous_node":"ambiguous_node"})
 
 graph.add_edge("web_search_node", "refined_context") 
+graph.add_edge("ambiguous_node", "refined_context")
 graph.add_edge("refined_context", "generate")  
-
 graph.add_edge("generate", END)
-graph.add_edge("ambiguous_node", END)
 
 compiled_graph = graph.compile()
 
 
-query = "Give me 3 best USA porn star?"
+query = "what is LSTM ?"
 res = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
-
 print(res['answer'][0]["text"])
 
 

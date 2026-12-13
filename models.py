@@ -16,6 +16,7 @@ class state(TypedDict):
     verdict: List[float]  # List of scores for the good documents
     reasons: str  # Reasoning for the selection of good documents
     web_docs: List[Document]
+    good_web_docs = List[Document]
     answer: str 
 
 # document refinement output model
