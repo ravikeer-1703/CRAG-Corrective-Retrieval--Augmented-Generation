@@ -343,7 +343,7 @@ graph.add_edge("ambiguous_node", END)
 compiled_graph = graph.compile()
 
 
-query = "what is the today news about AI ?"
+query = "Give me 3 best USA porn star?"
 res = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
 
 print(res['answer'][0]["text"])
