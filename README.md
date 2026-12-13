@@ -42,8 +42,33 @@ The system follows a structured retrieval pipeline:
 ---
 
 ## 🏗️ System Architecture
+flowchart TD
+    A([User Question]) --> B[Document Retriever]
+    B --> C[Retrieve Relevant Chunks from ChromaDB]
+    C --> D[Document Relevance Grading]
 
-<img width="670" height="2350" alt="image" src="https://github.com/user-attachments/assets/4a5f97a7-b550-457d-bb5f-887fb9d49293" />
+    D --> E{Retrieval Verdict}
+
+    E -->|CORRECT| F[Use Relevant Retrieved Documents]
+    E -->|INCORRECT| G[Web Search using Tavily / Google]
+    E -->|AMBIGUOUS| H[Combine Retrieved and Web Documents]
+
+    F --> I[Context Refinement]
+    G --> I
+    H --> I
+
+    I --> J[Sentence-Level Relevance Filtering]
+    J --> K[Batch Processing of Sentences]
+    K --> L[Build Refined Context]
+
+    L --> M{Context Available?}
+    M -->|Yes| N[LLM Answer Generation]
+    M -->|No| O[Fallback Response]
+
+    N --> P[Context-Grounded Response]
+    O --> P
+
+    P --> Q([Final Answer])
 
 ### Workflow Explanation
 
