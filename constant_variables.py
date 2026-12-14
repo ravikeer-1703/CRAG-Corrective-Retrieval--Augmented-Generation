@@ -1,0 +1,2 @@
+upper_threshold = 0.5
+lower_threshold = 0.3

@@ -3,14 +3,11 @@ from prompts import DOCS_REFINE_PROMPT
 from typing import List
 from langchain_core.documents import Document
 from llm_models import docs_refine_model
+from constant_variables import lower_threshold, upper_threshold
 import os
 
 from dotenv import load_dotenv
 load_dotenv()
-
-# documents selectin threshold limits
-lower_threshold = float(os.getenv("lower_threshold"))
-upper_threshold = float(os.getenv("upper_threshold"))
 
 
 
