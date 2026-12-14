@@ -13,7 +13,7 @@ RULES:
 5. Provide clear, concise, and well-structured answers.
 """
  
-prompt = ChatPromptTemplate.from_messages([
+FINAL_TEXT_GENERATING_PROMPT = ChatPromptTemplate.from_messages([
     ("system", SYSTEM_PROMPT),
     ("human", "question: {question}\n\ncontext:\n {context}"),
 ])
@@ -32,7 +32,7 @@ Never introduce external knowledge, assumptions, or fabricated information.
 Use only the sentences.
 """
 
-REFINE_PROMPT = ChatPromptTemplate.from_messages([
+CONTENT_REFINE_PROMPT = ChatPromptTemplate.from_messages([
     ("system", dr_prompt),
     ("human", "Question: {question}\n\nSentences:\n {sentences}\n")
 ])
@@ -54,7 +54,7 @@ prompt_good_docs = """
         9. Do not use external knowledge.
         Return the result using the required structured schema.
         """
-GOOD_DOCS_PROMPT = ChatPromptTemplate.from_messages([
+DOCS_REFINE_PROMPT = ChatPromptTemplate.from_messages([
     ("system", prompt_good_docs),   
     ("human", "Question: {question}\n\nChunk:\n {chunk}\n")
 ])

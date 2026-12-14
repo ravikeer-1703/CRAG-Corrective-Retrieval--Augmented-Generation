@@ -2,8 +2,7 @@ from typing import TypedDict, List
 from langchain_core.documents import Document
 from pydantic import BaseModel
 
-
-
+# main state
 class state(TypedDict):
     question: str
     docs: List[Document]
