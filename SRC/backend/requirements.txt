@@ -1,3 +1,5 @@
 fastapi
 sqlalchemy
 orm
+pydantic-settings
+pydantic
