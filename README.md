@@ -64,20 +64,12 @@ flowchart TD
     J --> K[Batch Processing of Sentences]
     K --> L[Build Refined Context]
 
-    L --> M{Context Available?}
-    M -->|Yes| N[LLM Answer Generation]
-    M -->|No| O[Fallback Response]
-
     N --> P[Context-Grounded Response]
     O --> P
 
     P --> Q([Final Answer])
 
     D --> E{Retrieval Verdict}
-
-    E -->|CORRECT| F[Use Relevant Retrieved Documents]
-    E -->|INCORRECT| G[Web Search using Tavily / Google]
-    E -->|AMBIGUOUS| H[Combine Retrieved and Web Documents]
 
     F --> I[Context Refinement]
     G --> I
