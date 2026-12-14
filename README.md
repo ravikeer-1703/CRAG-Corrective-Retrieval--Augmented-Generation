@@ -42,11 +42,9 @@ The system follows a structured retrieval pipeline:
 ---
 
 ## 🏗️ System Architecture
-
- ```mermaid
+```mermaid
 flowchart TD
     A([User Question]) --> B[Document Retriever]
-    B --> C[Retrieve Relevant Chunks from ChromaDB]
     B --> C[Retrieve Relevant Chunks from ChromaDB]
     C --> D[Document Relevance Grading]
 
@@ -55,21 +53,6 @@ flowchart TD
     E -->|CORRECT| F[Use Relevant Retrieved Documents]
     E -->|INCORRECT| G[Web Search using Tavily / Google]
     E -->|AMBIGUOUS| H[Combine Retrieved and Web Documents]
-
-    F --> I[Context Refinement]
-    G --> I
-    H --> I
-
-    I --> J[Sentence-Level Relevance Filtering]
-    J --> K[Batch Processing of Sentences]
-    K --> L[Build Refined Context]
-
-    N --> P[Context-Grounded Response]
-    O --> P
-
-    P --> Q([Final Answer])
-
-    D --> E{Retrieval Verdict}
 
     F --> I[Context Refinement]
     G --> I
@@ -88,7 +71,6 @@ flowchart TD
 
     P --> Q([Final Answer])
 ```
-
 
 ### Workflow Explanation
 
