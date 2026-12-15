@@ -1,11 +1,11 @@
 from langgraph.graph import StateGraph, START, END
-from models import state
-from prompts import FINAL_TEXT_GENERATING_PROMPT
-from llm_models import final_text_generating_model
-from docs_retrieved import retrieves_docs
-from docs_refined import refined_good_docs
-from docs_content_refined import refined_context
-from tavily_google_search import web_search_node
+from SRC.RAG.models import state
+from SRC.RAG.prompts import FINAL_TEXT_GENERATING_PROMPT
+from SRC.RAG.llm_models import final_text_generating_model
+from SRC.RAG.docs_retrieved import retrieves_docs
+from SRC.RAG.docs_refined import refined_good_docs
+from SRC.RAG.docs_content_refined import refined_context
+from SRC.RAG.tavily_google_search import web_search_node
 
 
 
@@ -62,9 +62,9 @@ graph.add_edge("generate", END)
 compiled_graph = graph.compile()
 
 
-query = "what is LSTM ?"
-res = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
-print(res['answer'][0]["text"])
+# query = "what is LSTM ?"
+# graph_compile = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
+# print(res['answer'][0]["text"])
 
 
 

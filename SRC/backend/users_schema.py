@@ -1,4 +1,6 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict
+from typing import Optional
+from datetime import datetime
 
 class RegistrationSchema(BaseModel):
     full_name: str
@@ -17,4 +19,24 @@ class UserResponseSchem(BaseModel):
     email_id: EmailStr
     user_name: str  
     user_id: int
- 
+
+
+# Request schema
+class ChatSchema(BaseModel):
+    question: str
+    conversation_id: Optional[str] = None
+
+# Response schema
+class ChatResponse(BaseModel):
+    id: int
+    user_id: int
+    conversation_id: str
+    question: str
+    answer: str
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+# Response schema for creating a new conversation
+class ChatCreateResponse(BaseModel):
+    conversation_id: str
+    chat: ChatResponse

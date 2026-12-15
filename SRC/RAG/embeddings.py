@@ -1,5 +1,5 @@
-from docs_loading_chunking import PERSIST_DIRECTORY, COLLECTION_NAME, all_chunks
-from llm_models import embedding_model
+from SRC.RAG.docs_loading_chunking import PERSIST_DIRECTORY, COLLECTION_NAME, all_chunks
+from SRC.RAG.llm_models import embedding_model
 from langchain_chroma import Chroma
 import os
 

@@ -1,10 +1,9 @@
-from models import GoodDocsOutput, state
-from prompts import DOCS_REFINE_PROMPT
+from SRC.RAG.models import GoodDocsOutput, state
+from SRC.RAG.prompts import DOCS_REFINE_PROMPT
 from typing import List
 from langchain_core.documents import Document
-from llm_models import docs_refine_model
-from constant_variables import lower_threshold, upper_threshold
-import os
+from SRC.RAG.llm_models import docs_refine_model
+from SRC.RAG.constant_variables import lower_threshold, upper_threshold
 
 from dotenv import load_dotenv
 load_dotenv()

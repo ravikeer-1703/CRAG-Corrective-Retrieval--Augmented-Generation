@@ -1,6 +1,6 @@
 from langchain_tavily import TavilySearch
 from langchain_core.documents import Document
-from models import state
+from SRC.RAG.models import state
 import json
 
 

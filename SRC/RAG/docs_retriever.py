@@ -1,7 +1,7 @@
 from langchain_community.retrievers import BM25Retriever
 from langchain_classic.retrievers import EnsembleRetriever
-from docs_loading_chunking import all_chunks
-from embeddings import vector_store
+from SRC.RAG.docs_loading_chunking import all_chunks
+from SRC.RAG.embeddings import vector_store
 
 def create_hybrid_retriever(documents, vectorstore):
     # 1. BM25 keyword retriever
