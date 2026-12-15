@@ -8,7 +8,7 @@ class RegistrationSchema(BaseModel):
 
 
 class LoginSchema(BaseModel):
-    email_id: EmailStr
+    user_name: str
     password: str
 
 

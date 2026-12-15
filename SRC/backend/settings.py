@@ -8,8 +8,8 @@ class Settings(BaseSettings):
     GOOGLE_API_KEY: str
     NVIDIA_API_KEY: str
     TAVILY_API_KEY: str 
-    SECRECT_KEY: str
-    TOKEN_EXPIRE_TIME: str
+    SECRET_KEY: str
+    TOKEN_EXPIRE_TIME: int
     ALGORITHM: str
 
 
