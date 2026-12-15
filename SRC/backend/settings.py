@@ -10,4 +10,4 @@ class Settings(BaseSettings):
     TAVILY_API_KEY: str 
 
 
-settings = Settings()
+setting = Settings()

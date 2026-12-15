@@ -1,5 +1,9 @@
 from fastapi import FastAPI
 from SRC.backend.routes import api_route
+from SRC.backend.db import Base, engine
+from SRC.backend.users_data_model import UserModel
+
+Base.metadata.create_all(engine)
 
 
 app = FastAPI(
