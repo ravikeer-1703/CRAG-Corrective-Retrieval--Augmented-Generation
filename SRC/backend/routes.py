@@ -7,11 +7,15 @@ from SRC.backend import controllers
 from SRC.backend.utiles import is_authorised_user
 
 
-
-
 api_route = APIRouter()
 
 
+# Health check route
+@api_route.get("/health")
+def health_check(db: Session = Depends(get_db)):
+    return controllers.health_check(db)
+
+# Home page route
 @api_route.get("/")
 def home():
     return {"message": "CRAG API is running"}

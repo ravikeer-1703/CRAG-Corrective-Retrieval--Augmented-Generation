@@ -13,7 +13,7 @@ BOOKS_DIRECTORY = Path("./books_pdf")
 PERSIST_DIRECTORY = Path("SRC/RAG/chroma_db")
 COLLECTION_NAME = "books"
 
-# # Generate a unique ID for each document
+# Generate a unique ID for each document
 # def generate_document_id(file_path): 
 #     return hashlib.sha256(str(file_path.resolve()).encode("utf-8")).hexdigest()
 

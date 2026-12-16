@@ -31,7 +31,7 @@ existing_ids = {metadata.get("document_id") for metadata in existing_docs_metada
 # Filter out chunks that are not in the vector store
 new_chunks = [
     chunk for chunk in all_chunks
-    if chunk.metadata["document_id"] not in existing_ids]
+    if chunk.metadata.get("document_id") not in existing_ids]
 
 # Add new chunks to the vector store
 if new_chunks:

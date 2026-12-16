@@ -63,8 +63,8 @@ compiled_graph = graph.compile()
 
 
 # query = "what is LSTM ?"
-# graph_compile = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
-# print(res['answer'][0]["text"])
+# graph_invoke = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
+# print(graph_invoke['answer'][0]["text"])
 
 
 

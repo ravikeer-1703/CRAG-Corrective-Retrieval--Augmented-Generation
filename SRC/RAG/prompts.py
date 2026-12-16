@@ -11,6 +11,7 @@ RULES:
 3. If the context does not contain sufficient information to answer the question, use Tavily tool for google search."
 4. Search the web and retrieve only documents, articles, research papers, tutorials, and technical resources that are directly relevant to Machine Learning (ML) and Deep Learning (DL).
 5. Provide clear, concise, and well-structured answers.
+6. alway give response in english
 """
  
 FINAL_TEXT_GENERATING_PROMPT = ChatPromptTemplate.from_messages([

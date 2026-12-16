@@ -1,5 +1,6 @@
 from SRC.backend.users_schema import RegistrationSchema, LoginSchema, ChatSchema
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from SRC.backend.users_data_model import UserModel, ChatModel
 from fastapi import HTTPException, status, Header, Request, Depends
 from SRC.backend.settings import setting
@@ -14,6 +15,19 @@ from SRC.RAG.models import state
 
 import jwt
 
+# ========================= Health Check controller ================================
+def health_check(db: Session):
+    health_status = {"api": "healthy", "database": "unknown", "overall_status": "healthy"}
+    try:
+        db.execute(text("SELECT 1"))
+        health_status["database"] = "healthy"
+
+    except Exception:
+        health_status["database"] = "unhealthy"
+        health_status["overall_status"] = "unhealthy"
+        raise HTTPException(status_code=503, detail=health_status)
+    
+    return health_status
 
 
 # ============================= Users Registration ================================================
