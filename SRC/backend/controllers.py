@@ -64,31 +64,6 @@ def users_login(body: LoginSchema, db:Session):
         return {"error": e}
 
 
-# ======================= User Authentication Controller ======================================
-
-# def is_auth(request: Request, db:Session, header:str):
-#     try:
-#         token = request.headers.get("header")
-#         if token is None:
-#             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail = "You are not Authorised")
-
-#         payload = jwt.decode(token, setting.SECRET_KEY,  algorithms=[setting.ALGORITHM])
-#         user_name = payload.get("sub")
-
-#         user = db.query(UserModel).filter(UserModel.user_name == user_name).first()
-#         if not user:
-#             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail = "user not found")
-
-#     except InvalidTokenError:
-#             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="You are not authorised")
-
-#     user = db.query(UserModel).filter(UserModel.user_name == user_name).first()
-#     if user is None:
-#         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail = "You are not authorised to access it")
-
-#     return user_name
-
-
 
 # ========================== LLM Model chat controller ======================    
 def chat_function(body: ChatSchema, db:Session, current_user:str):

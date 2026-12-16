@@ -27,11 +27,6 @@ def user_registration(body:RegistrationSchema, db:Session=Depends(get_db)):
 def user_login(body:LoginSchema, db:Session=Depends(get_db)):
     return controllers.users_login(body, db)
 
-# # Authorization route
-# @api_route.get("/is_authenticate", status_code=status.HTTP_200_OK)
-# def is_authorization(request:Request, db:Session=Depends(get_db), header:str=Header(None)):
-#     return controllers.is_auth(request, db, header)
-
 
 # chat route
 @api_route.post("/rag_chatbot", response_model= ChatCreateResponse, status_code=status.HTTP_200_OK)
