@@ -1,13 +1,12 @@
 from SRC.backend.users_schema import RegistrationSchema, LoginSchema, ChatSchema
 from sqlalchemy.orm import Session
 from SRC.backend.users_data_model import UserModel, ChatModel
-from fastapi import HTTPException, status, Depends, Header
+from fastapi import HTTPException, status, Header, Request, Depends
 from SRC.backend.settings import setting
 from datetime import datetime, timedelta, timezone
 from SRC.backend.utiles import get_hash_password, get_verify_password
 from SRC.RAG.main import compiled_graph
 from uuid import uuid4
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jwt.exceptions import InvalidTokenError
 from SRC.backend.db import get_db
 from langchain_core.messages import HumanMessage
@@ -57,44 +56,44 @@ def users_login(body: LoginSchema, db:Session):
             
         EXPIRE_TIME = datetime.now(timezone.utc) + timedelta(minutes=int(setting.TOKEN_EXPIRE_TIME))
         payload = {"sub": user.user_name, "exp": EXPIRE_TIME}
+        
         token = jwt.encode(payload, setting.SECRET_KEY, setting.ALGORITHM)
-        return {"access_token": token, "token_type": "bearer"}
+        return {"access_token": token}
     
     except Exception as e:
         return {"error": e}
 
 
 # ======================= User Authentication Controller ======================================
-security = HTTPBearer(auto_error=False)
-def is_auth(credentials:HTTPAuthorizationCredentials = Depends(security), db:Session = Depends(get_db)):
-    try:
-        if credentials is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail = "You are not Authorised")
 
-        token = credentials.credentials
-        payload = jwt.decode(token, setting.SECRET_KEY, setting.ALGORITHM)
-        user = payload.get("sub")
+# def is_auth(request: Request, db:Session, header:str):
+#     try:
+#         token = request.headers.get("header")
+#         if token is None:
+#             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail = "You are not Authorised")
 
-        user = db.query(UserModel).filter(UserModel.user_name == user).first()
-        if not user:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail = "user not found")
+#         payload = jwt.decode(token, setting.SECRET_KEY,  algorithms=[setting.ALGORITHM])
+#         user_name = payload.get("sub")
 
-    except InvalidTokenError:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="You are not authorised")
+#         user = db.query(UserModel).filter(UserModel.user_name == user_name).first()
+#         if not user:
+#             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail = "user not found")
 
-    user = db.query(UserModel).filter(UserModel.user_name == user).first()
-    if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail = "You are not authorised to access it")
+#     except InvalidTokenError:
+#             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="You are not authorised")
 
-    return user
+#     user = db.query(UserModel).filter(UserModel.user_name == user_name).first()
+#     if user is None:
+#         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail = "You are not authorised to access it")
 
-
+#     return user_name
 
 
-    
-def chat_function(body: ChatSchema, db:Session):
+
+# ========================== LLM Model chat controller ======================    
+def chat_function(body: ChatSchema, db:Session, current_user:str):
     # Create a new conversation ID if needed
-    conversation_id = body.conversation_id or str(uuid4())
+    conversation_id = str(uuid4())
     config = {"configurable": {"thread_id": conversation_id}}
 
     # Run the CRAG graph with conversation memory
@@ -119,8 +118,8 @@ def chat_function(body: ChatSchema, db:Session):
 
     # Save conversation message in MySQL
     new_chat = ChatModel(
-        user_id= UserModel.user_id,
         conversation_id=conversation_id,
+        user_name = current_user,
         question=body.question,
         answer=answer_text
     )

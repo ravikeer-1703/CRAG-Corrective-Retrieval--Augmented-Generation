@@ -18,7 +18,7 @@ class ChatModel(Base):
     __tablename__ = "chat_history"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("user_credentials.user_id"), nullable=False)
+    user_name = Column(String(100), ForeignKey("user_credentials.user_name"),nullable=False)
     conversation_id = Column(String(100), nullable=False, index=True)
     question = Column(Text, nullable=False)
     answer = Column(Text, nullable=False)

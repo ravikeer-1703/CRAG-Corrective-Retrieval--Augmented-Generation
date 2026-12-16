@@ -29,7 +29,7 @@ class ChatSchema(BaseModel):
 # Response schema
 class ChatResponse(BaseModel):
     id: int
-    user_id: int
+    user_name:str
     conversation_id: str
     question: str
     answer: str
