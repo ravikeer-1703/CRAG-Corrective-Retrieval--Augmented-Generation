@@ -39,3 +39,5 @@ Thumbs.db
 
 # ChromaDB
 chroma_db/
+
+testing_notebooks/
