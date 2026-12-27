@@ -11,17 +11,19 @@ filter_chain = CONTENT_REFINE_PROMPT | content_refiner_model.with_structured_out
 
 def refined_context(state: state) -> state:
     question = state['question']
+    good_docs = state.get("good_docs", [])
+    web_docs = state.get("web_docs", [])
+    good_web_docs = state.get("good_web_docs", [])
 
     if state["verdict"] == "CORRECT":
-        context = "\n\n".join([doc.page_content for doc in state['good_docs']])
+        context = "\n\n".join([doc.page_content for doc in good_docs])
     elif state["verdict"] == "INCORRECT":
-        context = "\n\n".join([doc.page_content for doc in state['web_docs']])
+        context = "\n\n".join([doc.page_content for doc in web_docs])
     else:
-        context = "\n\n".join([doc.page_content for doc in state['good_web_docs']])
+        context = "\n\n".join([doc.page_content for doc in good_web_docs])
 
     sentences = sent_tokenize(context)
-
-    batch_size = 5
+    batch_size = 4
     sentence_batches = [sentences[i:i + batch_size] for i in range(0, len(sentences), batch_size)]
 
     kept: List[str] = []
@@ -33,14 +35,6 @@ def refined_context(state: state) -> state:
     refined_context = "\n\n".join(kept)
 
     if not refined_context.strip():
-        return {
-            "strips": [],
-            "kept_strips": [],
-            "refined_context": ""
-    }
+        return {"strips": [], "kept_strips": [], "refined_context": ""}
 
-    return {
-        'strips': sentences,
-        'kept_strips': kept,
-        'refined_context': refined_context
-    }
+    return {'strips': sentences, 'kept_strips': kept, 'refined_context': refined_context}

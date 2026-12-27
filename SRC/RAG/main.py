@@ -8,14 +8,10 @@ from SRC.RAG.docs_content_refined import refined_context
 from SRC.RAG.tavily_google_search import web_search_node
 
 
-
-
 def ambiguous_node(state: state) -> dict:
     web_docs = state.get("web_docs", [])
     good_docs = state.get("good_docs", [])
-
     combined_docs = web_docs + good_docs
-
     return {"good_web_docs": combined_docs}
 
 # ======================= Routing function ===================================
@@ -29,10 +25,11 @@ def route_after_eval(state:state) -> state:
 
 
 def generate(state: state) -> state:
-    context = state['refined_context']
+    context = state.get("refined_context", [])
+    question = state.get("question")
     # Generate an answer using the generative model based on the query and retrieved documents
     answer_chain = FINAL_TEXT_GENERATING_PROMPT | final_text_generating_model
-    answer = answer_chain.invoke({"question": state['question'], "context": context})
+    answer = answer_chain.invoke({"question": question, "context": context})
     return {'answer': answer.content}
 
 
@@ -47,7 +44,6 @@ graph.add_node("generate", generate)
 
 graph.add_edge(START, "retrieves_docs")
 graph.add_edge("retrieves_docs", "filter_good_docs")
-
 graph.add_conditional_edges("filter_good_docs", 
                             route_after_eval, 
                             {"refined_context":"refined_context", 
@@ -62,13 +58,6 @@ graph.add_edge("generate", END)
 compiled_graph = graph.compile()
 
 
-# query = "what is LSTM ?"
-# graph_invoke = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
-# print(graph_invoke['answer'][0]["text"])
-
-
-
-
-
-
-
+query = "what are the LSTM ?"
+graph_invoke = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
+print(graph_invoke['answer'])

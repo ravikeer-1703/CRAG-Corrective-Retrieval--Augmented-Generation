@@ -2,7 +2,6 @@ from SRC.RAG.models import state
 from SRC.RAG.docs_retriever import retriever
 
 
-
 def retrieves_docs(state: state) -> state:
     """
     Retrieves relevant documents based on the given question.

@@ -14,8 +14,8 @@ load_dotenv()
 docs_refine_chain = DOCS_REFINE_PROMPT | docs_refine_model.with_structured_output(GoodDocsOutput)  
 
 def refined_good_docs(state: state) -> state:
-    question = state['question']
-    docs = state["docs"]
+    question = state.get('question')
+    docs = state.get("docs")
 
     good_docs: List[Document] = []
     scores: List[float] = []
@@ -23,11 +23,7 @@ def refined_good_docs(state: state) -> state:
 
      # Handle empty retrieval
     if not docs:
-        return {
-            "good_docs": [],
-            "verdict": "INCORRECT",
-            "reasons": "No documents were retrieved."
-        }
+        return {"good_docs": [], "verdict": "INCORRECT", "reasons": "No documents were retrieved."}
 
     docs_chunk = "\n\n".join(
            f""" 
@@ -42,7 +38,12 @@ def refined_good_docs(state: state) -> state:
     scores = result.scores
     reasons = result.reasons
 
-      # Validate model output
+
+    print("Number of retrieved docs:", len(docs))
+    print("Number of relevance scores:", len(scores))
+    print("Relevance scores:", scores)
+
+    # Validate model output
     if len(scores) != len(docs):
         raise ValueError(
             f"Mismatch: Retrieved {len(docs)} documents, "
@@ -54,23 +55,13 @@ def refined_good_docs(state: state) -> state:
         if score > lower_threshold:
             good_docs.append(doc)
 
-
     #1. If any document has a score above the upper threshold, return CORRECT with the good documents.     
     if any(s >= upper_threshold for s in scores):
-        return {
-            'good_docs': good_docs,
-            'verdict': "CORRECT",
-            'reasons': reasons}
+        return {'good_docs': good_docs, 'verdict': "CORRECT", 'reasons': reasons}
     
     #2. If all documents have scores below the lower threshold, return INCORRECT.
     if all(s < lower_threshold for s in scores):
-        return {
-            'good_docs': [],
-            'verdict': "INCORRECT",
-            'reasons': reasons}
+        return {'good_docs': [], 'verdict': "INCORRECT", 'reasons': reasons}
     
     #3. If some documents have scores above the lower threshold but none exceed the upper threshold, return AMBIGUOUS.
-    return {
-            'good_docs': good_docs,
-            'verdict': "AMBIGUOUS",
-            'reasons': reasons}
+    return {'good_docs': good_docs, 'verdict': "AMBIGUOUS", 'reasons': reasons}

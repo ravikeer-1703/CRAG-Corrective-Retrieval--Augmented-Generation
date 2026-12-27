@@ -11,7 +11,7 @@ tavily_tool = TavilySearch(
 )
 
 def web_search_node(state:state) -> state:
-    query = state["question"]
+    query = state.get("question")
     tavily_result = tavily_tool.invoke({"query":query })
 
     # Handle string response

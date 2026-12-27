@@ -14,7 +14,7 @@ def create_hybrid_retriever(documents, vectorstore):
     # 3. Combine both retrievers
     hybrid_retriever = EnsembleRetriever(
             retrievers=[bm25_retriever, chroma_retriever], 
-            weights=[0.4, 0.6]
+            weights=[0.7, 0.3]
             )
     return hybrid_retriever
 

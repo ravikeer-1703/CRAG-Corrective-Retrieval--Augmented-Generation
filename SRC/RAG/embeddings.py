@@ -21,21 +21,51 @@ else:
     )
 
 
+# Retrieve existing chunk IDs
+existing_data = vector_store.get(include=["metadatas"])
+existing_ids = set(existing_data["ids"])
+
+# Generate stable IDs for chunks
+new_chunks = []
+new_ids = []
+
+for chunk in all_chunks:
+    chunk_id = chunk.metadata.get("chunk_id")
+    if not chunk_id:
+        raise ValueError("Missing chunk_id in document metadata")
+
+    if chunk_id not in existing_ids:
+        new_chunks.append(chunk)
+        new_ids.append(chunk_id)
 
 
-# Insert only newly added documents
-
-existing_docs_metadata = vector_store.get(include=["metadatas"])
-existing_ids = {metadata.get("document_id") for metadata in existing_docs_metadata["metadatas"]}
-
-# Filter out chunks that are not in the vector store
-new_chunks = [
-    chunk for chunk in all_chunks
-    if chunk.metadata.get("document_id") not in existing_ids]
-
-# Add new chunks to the vector store
+# Add only new chunks
 if new_chunks:
-    vector_store.add_documents(new_chunks)
-    print(f"Added {len(new_chunks)} chunks.")
+    vector_store.add_documents(documents=new_chunks, ids=new_ids)
+    print(f"Added {len(new_chunks)} new chunks.")
 else:
     print("No new documents to add.")
+
+if len(new_ids) != len(set(new_ids)):
+    raise ValueError("Duplicate chunk IDs detected!")
+
+print("Vector database ready!")
+
+
+
+
+# # Insert only newly added documents
+# existing_docs_metadata = vector_store.get(include=["metadatas"])
+# existing_ids = {metadata.get("document_id") for metadata in existing_docs_metadata["metadatas"]}
+
+# # Filter out chunks that are not in the vector store
+# new_chunks = [
+#     chunk for chunk in all_chunks
+#     if chunk.metadata.get("document_id") not in existing_ids]
+
+# # Add new chunks to the vector store
+# if new_chunks:
+#     vector_store.add_documents(new_chunks)
+#     print(f"Added {len(new_chunks)} chunks.")
+# else:
+#     print("No new documents to add.")

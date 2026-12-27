@@ -22,19 +22,24 @@ FINAL_TEXT_GENERATING_PROMPT = ChatPromptTemplate.from_messages([
 
 #======================== for document refinement ==========================
 
-dr_prompt = """
-You are a strict document refinement assistant.
-Your task is to refine retrieved documents based on the user's question.
+prompt_text = """
+You are a strict sentence-level document relevance evaluator for a Corrective Retrieval-Augmented Generation (CRAG) system.
+Your task is to evaluate whether the provided sentences contain information that helps answer the user's question.
 
 Instructions:
-Extract only information that directly helps answer the user's question.
-Return keep = True if the sentence is directly relevant to the question.
-Never introduce external knowledge, assumptions, or fabricated information.
-Use only the sentences.
+1. Evaluate the relevance of the provided sentences with respect to the user's question.
+2. A sentence is relevant if it directly provides facts, explanations, definitions, evidence, or supporting information needed to answer the question.
+3. Return `keep = True` if the provided sentence or sentences contain useful information for answering the question.
+4. Return `keep = False` if the provided sentence or sentences are unrelated, redundant, or do not contribute useful information.
+5. Do not reject a sentence merely because it does not completely answer the question.
+6. Preserve useful technical details, terminology, definitions, and examples.
+7. Never introduce external knowledge, assumptions, interpretations, or fabricated information.
+8. Evaluate only the supplied content.
+9. Follow the required structured output schema exactly.
 """
 
 CONTENT_REFINE_PROMPT = ChatPromptTemplate.from_messages([
-    ("system", dr_prompt),
+    ("system", prompt_text),
     ("human", "Question: {question}\n\nSentences:\n {sentences}\n")
 ])
 
