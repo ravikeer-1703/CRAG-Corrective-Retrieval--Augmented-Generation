@@ -6,15 +6,15 @@ from SRC.RAG.embeddings import vector_store
 def create_hybrid_retriever(documents, vectorstore):
     # 1. BM25 keyword retriever
     bm25_retriever = BM25Retriever.from_documents(documents)
-    bm25_retriever.k = 3
+    bm25_retriever.k = 2
 
     # 2. ChromaDB semantic retriever
-    chroma_retriever = vectorstore.as_retriever(search_type="similarity", search_kwargs={"k": 3})
+    chroma_retriever = vectorstore.as_retriever(search_type="similarity", search_kwargs={"k": 2})
 
     # 3. Combine both retrievers
     hybrid_retriever = EnsembleRetriever(
             retrievers=[bm25_retriever, chroma_retriever], 
-            weights=[0.7, 0.3]
+            weights=[0.6, 0.4]
             )
     return hybrid_retriever
 

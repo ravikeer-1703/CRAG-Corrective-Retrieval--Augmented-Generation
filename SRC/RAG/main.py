@@ -34,30 +34,32 @@ def generate(state: state) -> state:
 
 
 #====================================== Building Graph ================================================
-graph = StateGraph(state)
-graph.add_node("retrieves_docs", retrieves_docs)
-graph.add_node("filter_good_docs", refined_good_docs)
-graph.add_node("refined_context", refined_context)
-graph.add_node("web_search_node", web_search_node)
-graph.add_node("ambiguous_node", ambiguous_node)
-graph.add_node("generate", generate)
+def workflow():
+    graph = StateGraph(state)
+    graph.add_node("retrieves_docs", retrieves_docs)
+    graph.add_node("filter_good_docs", refined_good_docs)
+    graph.add_node("refined_context", refined_context)
+    graph.add_node("web_search_node", web_search_node)
+    graph.add_node("ambiguous_node", ambiguous_node)
+    graph.add_node("generate", generate)
 
-graph.add_edge(START, "retrieves_docs")
-graph.add_edge("retrieves_docs", "filter_good_docs")
-graph.add_conditional_edges("filter_good_docs", 
-                            route_after_eval, 
-                            {"refined_context":"refined_context", 
-                             "web_search_node":"web_search_node", 
-                             "ambiguous_node":"ambiguous_node"})
+    graph.add_edge(START, "retrieves_docs")
+    graph.add_edge("retrieves_docs", "filter_good_docs")
+    graph.add_conditional_edges("filter_good_docs", 
+                                route_after_eval, 
+                                {"refined_context":"refined_context", 
+                                "web_search_node":"web_search_node", 
+                                "ambiguous_node":"ambiguous_node"})
 
-graph.add_edge("web_search_node", "refined_context") 
-graph.add_edge("ambiguous_node", "refined_context")
-graph.add_edge("refined_context", "generate")  
-graph.add_edge("generate", END)
+    graph.add_edge("web_search_node", "refined_context") 
+    graph.add_edge("ambiguous_node", "refined_context")
+    graph.add_edge("refined_context", "generate")  
+    graph.add_edge("generate", END)
 
-compiled_graph = graph.compile()
+    return graph.compile()
 
+workflow_object = workflow()
 
-query = "what are the LSTM ?"
-graph_invoke = compiled_graph.invoke({"question": query, "docs": [], "answer": ""})
-print(graph_invoke['answer'])
+# query = "what are the activation functions in deep learning?"
+# graph_invoke = workflow_object.invoke({"question": query, "docs": [], "answer": ""})
+# print(graph_invoke['answer'])

@@ -6,12 +6,14 @@ from fastapi import HTTPException, status, Header, Request, Depends
 from SRC.backend.settings import setting
 from datetime import datetime, timedelta, timezone
 from SRC.backend.utiles import get_hash_password, get_verify_password
-from SRC.RAG.main import compiled_graph
+from SRC.RAG.main import workflow_object
 from uuid import uuid4
 from jwt.exceptions import InvalidTokenError
 from SRC.backend.db import get_db
 from langchain_core.messages import HumanMessage
 from SRC.RAG.models import state
+from fastapi.responses import StreamingResponse
+
 
 import jwt
 
@@ -82,19 +84,18 @@ def users_login(body: LoginSchema, db:Session):
 # ========================== LLM Model chat controller ======================    
 def chat_function(body: ChatSchema, db:Session, current_user:str):
     # Create a new conversation ID if needed
-    conversation_id = str(uuid4())
+    conversation_id = (body.conversation_id if body.conversation_id else str(uuid4()))
     config = {"configurable": {"thread_id": conversation_id}}
 
     # Run the CRAG graph with conversation memory
-    model_response = compiled_graph.invoke(
+    model_response = workflow_object.invoke(
         {
             "question": body.question,
             "docs": [],
             "answer": "",
             "messages": [HumanMessage(content=body.question)]
         },
-        config=config
-    )
+        config=config)
 
     answer = model_response["answer"]
 
@@ -117,4 +118,42 @@ def chat_function(body: ChatSchema, db:Session, current_user:str):
     db.commit()
     db.refresh(new_chat)
 
-    return {"conversation_id": conversation_id, "chat": new_chat}
+    # Return Response
+    return {
+        "conversation_id": conversation_id,
+        "chat": answer
+        }
+
+
+# ========================== Previous chat history controller ======================
+def chat_history(db: Session, current_user: str):
+    chats = (
+        db.query(ChatModel)
+        .filter(ChatModel.user_name == current_user)
+        .order_by(ChatModel.created_at.asc(), ChatModel.id.asc())
+        .all()
+    )
+
+    conversations = {}
+    for chat in chats:
+        conversation = conversations.setdefault(
+            chat.conversation_id,
+            {
+                "conversation_id": chat.conversation_id,
+                "title": chat.question,
+                "messages": [],
+                "created_at": chat.created_at.isoformat() if chat.created_at else None,
+            },
+        )
+        conversation["messages"].append({
+            "role": "user",
+            "content": chat.question,
+        })
+        conversation["messages"].append({
+            "role": "assistant",
+            "content": chat.answer,
+        })
+
+    return {
+        "conversations": list(reversed(list(conversations.values())))
+    }

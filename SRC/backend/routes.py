@@ -20,6 +20,7 @@ def health_check(db: Session = Depends(get_db)):
 def home():
     return {"message": "CRAG API is running"}
 
+
 # Registration route
 @api_route.post("/registration", response_model=UserResponseSchem, status_code=status.HTTP_201_CREATED)
 def user_registration(body:RegistrationSchema, db:Session=Depends(get_db)):
@@ -33,6 +34,11 @@ def user_login(body:LoginSchema, db:Session=Depends(get_db)):
 
 
 # chat route
-@api_route.post("/rag_chatbot", response_model= ChatCreateResponse, status_code=status.HTTP_200_OK)
+@api_route.post("/rag_chatbot",  status_code=status.HTTP_200_OK)
 def chat(body:ChatSchema, db:Session=Depends(get_db), current_user:UserModel= Depends(is_authorised_user)):
     return controllers.chat_function(body, db, current_user)
+
+# Previous chat history route
+@api_route.get("/chat_history", status_code=status.HTTP_200_OK)
+def chat_history(db:Session=Depends(get_db), current_user:UserModel=Depends(is_authorised_user)):
+    return controllers.chat_history(db, current_user)

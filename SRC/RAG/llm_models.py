@@ -51,7 +51,7 @@ class RateLimitedGeminiEmbeddings(Embeddings):
 
 embedding_model = RateLimitedGeminiEmbeddings(gemini_embeddings, batch_size=10, delay=1.5)
 docs_refine_model = ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite")    
-final_text_generating_model = ChatGroq(model="qwen/qwen3.8-27b")
+final_text_generating_model = ChatGroq(model="qwen/qwen3.8-27b", streaming=True)
 content_refiner_model =  ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", streaming=True)
 
 # final_text_generating_model =  ChatGoogleGenerativeAI(model="gemini-3.5-flash-lite", streaming=True)

@@ -186,6 +186,23 @@ books_pdf/
 python app.py
 ```
 
+### 7. Run the Streamlit Frontend
+
+Start the FastAPI backend from the project root:
+
+```powershell
+uvicorn SRC.backend.main:app --reload
+```
+
+Install and run the frontend:
+
+```powershell
+pip install -r SRC/frontend/requirements.txt
+streamlit run SRC/frontend/app.py
+```
+
+Open the Streamlit URL shown in the terminal. The sidebar lets you change the backend API URL if FastAPI is running on a different host or port.
+
 ---
 
 ## 🔍 Document Processing Configuration

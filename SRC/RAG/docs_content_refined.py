@@ -23,7 +23,7 @@ def refined_context(state: state) -> state:
         context = "\n\n".join([doc.page_content for doc in good_web_docs])
 
     sentences = sent_tokenize(context)
-    batch_size = 4
+    batch_size = 5
     sentence_batches = [sentences[i:i + batch_size] for i in range(0, len(sentences), batch_size)]
 
     kept: List[str] = []

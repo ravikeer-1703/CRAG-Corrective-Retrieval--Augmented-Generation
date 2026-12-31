@@ -38,11 +38,6 @@ def refined_good_docs(state: state) -> state:
     scores = result.scores
     reasons = result.reasons
 
-
-    print("Number of retrieved docs:", len(docs))
-    print("Number of relevance scores:", len(scores))
-    print("Relevance scores:", scores)
-
     # Validate model output
     if len(scores) != len(docs):
         raise ValueError(
